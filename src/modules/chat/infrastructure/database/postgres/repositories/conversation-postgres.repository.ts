@@ -129,28 +129,42 @@ export class ConversationPostgresRepository implements ConversationRepositoryPor
         await entityManager.save(DeletedMessage, deletedMessages);
       }
 
-      // Update the last_message_id for all conversation members who have NOT deleted this message
-      const conversationMembersToUpdate = await entityManager
-        .getRepository(ConversationMember)
-        .createQueryBuilder('cm')
-        .where('cm.conversation_id = :conversationId', {
-          conversationId: message.conversation_id,
-        })
-        .getMany();
+      // Update the last_message_id and unread counter for recipients, and move
+      // the sender's read cursor, in a single transaction. These are atomic SQL
+      // updates (not read-modify-write) so concurrent sends cannot lose counts.
+      const deletedForUserIds = messageEntity.deletedForUserIds ?? [];
 
-      const memberUpdates = conversationMembersToUpdate.map((cm) => {
-        // If the user hasn't deleted the message, update their last message
-        if (!messageEntity.deletedForUserIds.includes(cm.user_id)) {
-          cm.last_message_id = message.id;
-        }
-        // If the user is the sender, also update their last_seen_message
-        if (cm.id === messageEntity.senderId) {
-          cm.last_seen_message_id = message.id;
-        }
-        return cm;
-      });
+      await entityManager.query(
+        `UPDATE "chat"."conversation_members"
+         SET "last_message_id" = $2,
+             "unread_count" = CASE
+               WHEN "status" = '${ConversationMemberStatus.ACTIVE}'
+                 THEN "unread_count" + 1
+               ELSE "unread_count"
+             END,
+             "updated_at" = now()
+         WHERE "conversation_id" = $1
+           AND "id" <> $3
+           AND ($4::text[] IS NULL OR "user_id"::text <> ALL($4::text[]))`,
+        [
+          message.conversation_id,
+          message.id,
+          messageEntity.senderId,
+          deletedForUserIds,
+        ],
+      );
 
-      await entityManager.save(ConversationMember, memberUpdates);
+      // The sender has implicitly seen their own message: move the cursor and
+      // clear the counter (they may have had unread messages before replying).
+      await entityManager.query(
+        `UPDATE "chat"."conversation_members"
+         SET "last_message_id" = $2,
+             "last_seen_message_id" = $2,
+             "unread_count" = 0,
+             "updated_at" = now()
+         WHERE "id" = $1`,
+        [messageEntity.senderId, message.id],
+      );
 
       return message;
     });
@@ -160,6 +174,74 @@ export class ConversationPostgresRepository implements ConversationRepositoryPor
     messageEntity.deletedForUserIds.forEach((id) => entity.deleteForUser(id));
 
     return entity;
+  }
+
+  async markAsRead(
+    conversationId: string,
+    userId: string,
+    messageId: string,
+  ): Promise<boolean> {
+    // Single statement: move the cursor (monotonically — a stale mark-seen for
+    // an older message must not un-read newer ones) and recompute the counter
+    // from the source of truth. Recomputing (instead of subtracting) makes this
+    // idempotent and immune to out-of-order / repeated mark-seen events.
+    const rows: Array<{ id: string }> = await this.dataSource.query(
+      `UPDATE "chat"."conversation_members" cm
+       SET "last_seen_message_id" = GREATEST(cm."last_seen_message_id", $3::uuid),
+           "unread_count" = (
+             SELECT COUNT(*)
+             FROM "chat"."messages" m
+             WHERE m."conversation_id" = cm."conversation_id"
+               AND m."deleted_at" IS NULL
+               AND m."sender_id" <> cm."id"
+               AND m."id" > GREATEST(cm."last_seen_message_id", $3::uuid)
+               AND NOT EXISTS (
+                 SELECT 1
+                 FROM "chat"."deleted_messages" dm
+                 WHERE dm."message_id" = m."id"
+                   AND dm."user_id" = cm."user_id"
+               )
+           ),
+           "updated_at" = now()
+       WHERE cm."conversation_id" = $1
+         AND cm."user_id" = $2
+       RETURNING cm."id"`,
+      [conversationId, userId, messageId],
+    );
+
+    return Array.isArray(rows) && rows.length > 0;
+  }
+
+  async reconcileUnreadCounts(): Promise<number> {
+    const rows: Array<{ id: string }> = await this.dataSource.query(
+      `UPDATE "chat"."conversation_members" cm
+       SET "unread_count" = counts.cnt::int,
+           "updated_at" = now()
+       FROM (
+         SELECT cm2."id" AS id, COUNT(m."id") AS cnt
+         FROM "chat"."conversation_members" cm2
+         LEFT JOIN "chat"."messages" m
+           ON m."conversation_id" = cm2."conversation_id"
+          AND m."deleted_at" IS NULL
+          AND m."sender_id" <> cm2."id"
+          AND (
+            cm2."last_seen_message_id" IS NULL
+            OR m."id" > cm2."last_seen_message_id"
+          )
+          AND NOT EXISTS (
+            SELECT 1
+            FROM "chat"."deleted_messages" dm
+            WHERE dm."message_id" = m."id"
+              AND dm."user_id" = cm2."user_id"
+          )
+         GROUP BY cm2."id"
+       ) counts
+       WHERE cm."id" = counts.id
+         AND cm."unread_count" <> counts.cnt
+       RETURNING cm."id"`,
+    );
+
+    return Array.isArray(rows) ? rows.length : 0;
   }
 
   async deleteConversation(id: string): Promise<boolean> {

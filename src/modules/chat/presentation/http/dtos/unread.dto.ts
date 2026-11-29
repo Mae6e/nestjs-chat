@@ -8,3 +8,12 @@ export class HasUnreadMessagesResponse {
   })
   hasUnread: boolean;
 }
+
+export class UnreadCountResponse {
+  @ApiProperty({
+    description:
+      "Total number of unread messages across the current user's active direct conversations.",
+    example: 12,
+  })
+  total: number;
+}

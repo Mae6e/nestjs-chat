@@ -5,7 +5,7 @@ import {
 } from '@modules/chat/application/dtos/conversation-read.dto';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository, SelectQueryBuilder } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { DatabaseType } from '@infrastructure/database/database-type.enum';
 import { Message } from '@modules/chat/infrastructure/database/postgres/entities/message.entity';
 import { ConversationReadRepositoryPort } from '@modules/chat/application/ports/conversation-read-repository.port';
@@ -69,30 +69,32 @@ export class ConversationPostgresReadRepository implements ConversationReadRepos
 
   /**
    * Cheap "is there anything unread?" check for badge/notification polling.
-   * `getExists()` renders `SELECT 1 ... WHERE EXISTS (...) LIMIT 1`, so it
-   * stops at the first unread message instead of counting every conversation.
+   * Reads the denormalized counter, so it is a single indexed lookup.
    */
   async hasUnreadMessages(userId: string): Promise<boolean> {
     return this.conversationMemberRepository
       .createQueryBuilder('cm')
-      .innerJoin(
-        Message,
-        'm',
-        'm.conversation_id = cm.conversation_id ' +
-          'AND m.deleted_at IS NULL ' +
-          'AND (cm.last_seen_message_id IS NULL OR m.id > cm.last_seen_message_id)',
-      )
-      .leftJoin(
-        DeletedMessage,
-        'dm',
-        'dm.message_id = m.id AND dm.user_id = cm.user_id',
-      )
       .where('cm.user_id = :userId', { userId })
       .andWhere('cm.status = :status', {
         status: ConversationMemberStatus.ACTIVE,
       })
-      .andWhere('dm.message_id IS NULL')
+      .andWhere('cm.unread_count > 0')
       .getExists();
+  }
+
+  async countUnreadDirectMessages(userId: string): Promise<number> {
+    const row = await this.conversationMemberRepository
+      .createQueryBuilder('cm')
+      .innerJoin('cm.conversation', 'c')
+      .select('COALESCE(SUM(cm.unread_count), 0)', 'total')
+      .where('cm.user_id = :userId', { userId })
+      .andWhere('cm.status = :status', {
+        status: ConversationMemberStatus.ACTIVE,
+      })
+      .andWhere('c.type = :type', { type: ConversationType.DIRECT })
+      .getRawOne<{ total: string }>();
+
+    return Number(row?.total ?? 0) || 0;
   }
 
   async getUserConversationList(
@@ -451,30 +453,16 @@ export class ConversationPostgresReadRepository implements ConversationReadRepos
     userId: string,
     conversationIds: string[],
   ): Promise<Map<string, number>> {
+    // Reads the denormalized counter. The send / mark-as-read paths keep it in
+    // sync with `last_seen_message_id`, so the list and the total agree.
     const notSeenCountsQuery = await this.conversationMemberRepository
       .createQueryBuilder('cm')
       .select('cm.conversation_id', 'conversationId')
+      .addSelect('cm.unread_count', 'notSeenCount')
       .where('cm.user_id = :userId', { userId })
       .andWhere('cm.conversation_id IN (:...conversationIds)', {
         conversationIds,
       })
-      .addSelect(
-        (qb: SelectQueryBuilder<any>) =>
-          qb
-            .select('COUNT(m.id) - COUNT(dm.message_id)')
-            .from(Message, 'm')
-            .leftJoin(
-              DeletedMessage,
-              'dm',
-              'm.id = dm.message_id AND dm.user_id = :userId',
-              { userId },
-            )
-            .where('m.conversation_id = cm.conversation_id')
-            .andWhere(
-              '(cm.last_seen_message_id IS NULL OR m.id > cm.last_seen_message_id)',
-            ),
-        'notSeenCount',
-      )
       .getRawMany();
 
     const notSeenCountsMap = new Map<string, number>();

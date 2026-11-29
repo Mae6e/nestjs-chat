@@ -40,6 +40,7 @@ describe('ConversationPostgresReadRepository', () => {
       getExists: jest.fn(),
       getManyAndCount: jest.fn(),
       getRawMany: jest.fn(),
+      getRawOne: jest.fn(),
       getMany: jest.fn(),
       getOne: jest.fn(),
     };
@@ -601,9 +602,8 @@ describe('ConversationPostgresReadRepository', () => {
       const result = await repository.hasUnreadMessages('user-1');
 
       expect(result).toBe(true);
-      expect(queryBuilderMock.innerJoin).toHaveBeenCalled();
       expect(queryBuilderMock.andWhere).toHaveBeenCalledWith(
-        'dm.message_id IS NULL',
+        'cm.unread_count > 0',
       );
     });
 
@@ -613,6 +613,39 @@ describe('ConversationPostgresReadRepository', () => {
       const result = await repository.hasUnreadMessages('user-1');
 
       expect(result).toBe(false);
+    });
+  });
+
+  describe('countUnreadDirectMessages', () => {
+    it('should return the summed unread count for direct conversations', async () => {
+      queryBuilderMock.getRawOne.mockResolvedValue({ total: '9' });
+
+      const result = await repository.countUnreadDirectMessages('user-1');
+
+      expect(result).toBe(9);
+      expect(queryBuilderMock.innerJoin).toHaveBeenCalledWith(
+        'cm.conversation',
+        'c',
+      );
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledWith('c.type = :type', {
+        type: ConversationType.DIRECT,
+      });
+    });
+
+    it('should return 0 when there are no unread messages', async () => {
+      queryBuilderMock.getRawOne.mockResolvedValue({ total: '0' });
+
+      const result = await repository.countUnreadDirectMessages('user-1');
+
+      expect(result).toBe(0);
+    });
+
+    it('should return 0 when the aggregate returns nothing', async () => {
+      queryBuilderMock.getRawOne.mockResolvedValue(undefined);
+
+      const result = await repository.countUnreadDirectMessages('user-1');
+
+      expect(result).toBe(0);
     });
   });
 });

@@ -13,6 +13,7 @@ import { ChangeGroupMemberRoleHandler } from './change-group-member-role/change-
 import { UpdateGroupConversationHandler } from './update-group-conversation/update-group-conversation.handler';
 import { LeaveGroupHandler } from './leave-group/leave-group.handler';
 import { ReportDirectMessageHandler } from './report-direct-message/report-direct-message.handler';
+import { ReconcileUnreadCountsHandler } from './reconcile-unread-counts/reconcile-unread-counts.handler';
 
 export const CommandHandlers = [
   CreateDirectConversationHandler,
@@ -30,4 +31,5 @@ export const CommandHandlers = [
   UpdateGroupConversationHandler,
   LeaveGroupHandler,
   ReportDirectMessageHandler,
+  ReconcileUnreadCountsHandler,
 ];

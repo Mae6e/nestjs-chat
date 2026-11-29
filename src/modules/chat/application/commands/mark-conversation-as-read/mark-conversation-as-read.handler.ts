@@ -22,11 +22,15 @@ export class MarkConversationAsReadCommandHandler implements ICommandHandler<Mar
 
     const conversation = this.publisher.mergeObjectContext(conversationEntity);
 
-    // Update the aggregate state
+    // Update the aggregate state (validates membership / cursor)
     conversation.markAsRead(userId, messageId);
 
-    // Save changes
-    await this.chatCommandRepository.saveConversation(conversation);
+    // Move the read cursor and recompute the unread counter atomically
+    await this.chatCommandRepository.markAsRead(
+      conversationId,
+      userId,
+      messageId,
+    );
 
     // Commit events (if any)
     conversation.commit();

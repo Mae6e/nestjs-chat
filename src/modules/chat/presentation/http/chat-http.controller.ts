@@ -78,7 +78,11 @@ import {
 import { ReportDirectMessageCommand } from '@modules/chat/application/commands/report-direct-message/report-direct-message.command';
 import { ReportEntity } from '@modules/chat/domain/models/report.model';
 import { HasUnreadMessagesQuery } from '@modules/chat/application/queries/has-unread-messages/has-unread-messages.query';
-import { HasUnreadMessagesResponse } from '@modules/chat/presentation/http/dtos/unread.dto';
+import { GetUnreadCountQuery } from '@modules/chat/application/queries/get-unread-count/get-unread-count.query';
+import {
+  HasUnreadMessagesResponse,
+  UnreadCountResponse,
+} from '@modules/chat/presentation/http/dtos/unread.dto';
 
 const MAX_GROUP_PICTURE_SIZE = 1 * 1024 * 1024;
 
@@ -167,6 +171,27 @@ export class ChatHttpController {
     );
 
     return { hasUnread };
+  }
+
+  @ApiOperation({
+    summary: 'Count unread direct messages',
+    description:
+      'Returns the total number of unread messages across the current user’s active direct conversations. Reads a denormalized counter, so it is a single indexed aggregate intended for badge polling.',
+  })
+  @ApiBaseResponse(UnreadCountResponse, {
+    description: 'Unread count retrieved successfully',
+  })
+  @ResponseMessage('Unread count retrieved successfully')
+  @Get('unread/count')
+  @UseGuards(ChatHttpGuard)
+  async getUnreadCount(
+    @CurrentUserId() authUserId: string,
+  ): Promise<UnreadCountResponse> {
+    const total = await this.queryBus.execute(
+      new GetUnreadCountQuery(authUserId),
+    );
+
+    return { total };
   }
 
   // @ApiOperation({

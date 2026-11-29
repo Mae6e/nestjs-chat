@@ -12,6 +12,7 @@ export class ConversationMemberEntity extends Entity<string> {
   private readonly _conversationId: string;
   private _lastSeenMessageId?: string;
   private _lastMessageId?: string;
+  private _unreadCount: number;
   private _updatedBy: string | null;
   private _deletedAt?: Date;
   private _deletedBy: string | null;
@@ -61,6 +62,7 @@ export class ConversationMemberEntity extends Entity<string> {
     deletedAt?: Date,
     updatedBy: string | null = null,
     deletedBy: string | null = null,
+    unreadCount: number = 0,
   ) {
     super(id, createdAt, updatedAt);
     this._userId = userId;
@@ -69,6 +71,7 @@ export class ConversationMemberEntity extends Entity<string> {
     this._conversationId = conversationId;
     this._lastSeenMessageId = lastSeenMessageId;
     this._lastMessageId = lastMessageId;
+    this._unreadCount = unreadCount;
     this._deletedAt = deletedAt;
     this._updatedBy = updatedBy;
     this._deletedBy = deletedBy;
@@ -110,6 +113,7 @@ export class ConversationMemberEntity extends Entity<string> {
     deletedAt?: Date,
     updatedBy: string | null = null,
     deletedBy: string | null = null,
+    unreadCount: number = 0,
   ): ConversationMemberEntity {
     return new ConversationMemberEntity(
       id,
@@ -124,6 +128,7 @@ export class ConversationMemberEntity extends Entity<string> {
       deletedAt,
       updatedBy,
       deletedBy,
+      unreadCount,
     );
   }
 
@@ -144,6 +149,9 @@ export class ConversationMemberEntity extends Entity<string> {
   }
   public get lastMessageId(): string | undefined {
     return this._lastMessageId;
+  }
+  public get unreadCount(): number {
+    return this._unreadCount;
   }
   public get updatedBy(): string | null {
     return this._updatedBy;
@@ -241,6 +249,15 @@ export class ConversationMemberEntity extends Entity<string> {
 
   public updateLastMessage(messageId: string): void {
     this._lastMessageId = messageId;
+    this.updatedAt = new Date();
+  }
+
+  /**
+   * Sets the cached unread counter. The repository owns the authoritative
+   * recompute; this keeps the aggregate consistent in memory.
+   */
+  public setUnreadCount(count: number): void {
+    this._unreadCount = Math.max(0, count);
     this.updatedAt = new Date();
   }
 

@@ -697,6 +697,16 @@ describe('ChatWsGateway', () => {
     });
   });
 
+  describe('getUnreadCount', () => {
+    it('should return the total unread count from the query bus', async () => {
+      queryBus.execute.mockResolvedValue(5);
+
+      const result = await gateway.getUnreadCount('user-1');
+
+      expect(result).toEqual({ total: 5 });
+    });
+  });
+
   describe('markMessageAsSeen', () => {
     it('should throw if not a member', async () => {
       queryBus.execute.mockResolvedValue({

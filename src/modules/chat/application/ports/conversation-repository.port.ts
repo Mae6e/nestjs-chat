@@ -8,6 +8,23 @@ export abstract class ConversationRepositoryPort {
     conversation: ConversationEntity,
   ): Promise<ConversationEntity>;
   abstract saveMessage(message: MessageEntity): Promise<MessageEntity>;
+
+  /**
+   * Moves the user's read cursor and recomputes their `unread_count` from the
+   * messages that are still after the new cursor, in one statement. Idempotent.
+   */
+  abstract markAsRead(
+    conversationId: string,
+    userId: string,
+    messageId: string,
+  ): Promise<boolean>;
+
+  /**
+   * Recomputes `unread_count` for every membership from `last_seen_message_id`
+   * and returns the number of rows whose counter changed. Safe to run anytime.
+   */
+  abstract reconcileUnreadCounts(): Promise<number>;
+
   abstract deleteConversation(id: string): Promise<boolean>;
 
   /**

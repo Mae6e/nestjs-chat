@@ -14,6 +14,7 @@ import { GetUserConversationListQuery } from '@modules/chat/application/queries/
 import { GetUserConversationQuery } from '@modules/chat/application/queries/get-user-conversation/get-user-conversation.query';
 import { GetUserConversationMessageListQuery } from '@modules/chat/application/queries/get-user-conversation-message-list/get-user-conversation-message-list.query';
 import { HasUnreadMessagesQuery } from '@modules/chat/application/queries/has-unread-messages/has-unread-messages.query';
+import { GetUnreadCountQuery } from '@modules/chat/application/queries/get-unread-count/get-unread-count.query';
 import { GetGroupMembersQuery } from '@modules/chat/application/queries/get-group-members/get-group-members.query';
 import { GetGroupJoinRequestsQuery } from '@modules/chat/application/queries/get-group-join-requests/get-group-join-requests.query';
 import { GetUserConversationIdsQuery } from '@modules/chat/application/queries/get-user-conversation-ids/get-user-conversation-ids.query';
@@ -705,6 +706,17 @@ export class ChatWsGateway
     );
 
     return { hasUnread };
+  }
+
+  @SubscribeMessage('conversation.unread.count')
+  async getUnreadCount(
+    @CurrentUserId() authUserId: string,
+  ): Promise<{ total: number }> {
+    const total = await this.queryBus.execute(
+      new GetUnreadCountQuery(authUserId),
+    );
+
+    return { total };
   }
 
   @SubscribeMessage('conversation.message.markSeen')

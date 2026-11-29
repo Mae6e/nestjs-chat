@@ -676,4 +676,14 @@ describe('ChatHttpController', () => {
       expect(result).toEqual([]);
     });
   });
+
+  describe('getUnreadCount', () => {
+    it('should return the total unread direct message count', async () => {
+      queryBus.execute.mockResolvedValue(4);
+
+      const result = await controller.getUnreadCount('auth-user');
+
+      expect(result).toEqual({ total: 4 });
+    });
+  });
 });

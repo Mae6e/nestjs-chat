@@ -44,6 +44,7 @@ describe('ConversationPostgresRepository', () => {
 
     entityManagerMock = {
       save: jest.fn(),
+      query: jest.fn().mockResolvedValue([]),
       getRepository: jest.fn().mockReturnValue(repoMock),
       createQueryBuilder: jest.fn().mockReturnValue(queryBuilderMock),
       findOne: jest.fn(),
@@ -51,6 +52,7 @@ describe('ConversationPostgresRepository', () => {
 
     dataSourceMock = {
       getRepository: jest.fn().mockReturnValue(repoMock),
+      query: jest.fn().mockResolvedValue([]),
       transaction: jest.fn().mockImplementation(async (cb) => {
         return cb(entityManagerMock);
       }),
@@ -172,6 +174,63 @@ describe('ConversationPostgresRepository', () => {
       expect(entityManagerMock.save).toHaveBeenCalled();
       expect(result).toBeInstanceOf(MessageEntity);
       expect(result.id).toBe(msg.id);
+    });
+
+    it('should increment recipient counters atomically and reset the sender', async () => {
+      const msg = MessageEntity.create(
+        'hello',
+        MessageType.TEXT,
+        'member-1',
+        'conv-1',
+      );
+      entityManagerMock.save.mockImplementation(async (entity) => entity);
+
+      await repository.saveMessage(msg);
+
+      const sqlCalls = entityManagerMock.query.mock.calls.map(
+        (call) => call[0] as string,
+      );
+      expect(sqlCalls).toHaveLength(2);
+      expect(sqlCalls[0]).toContain('"unread_count" + 1');
+      expect(sqlCalls[1]).toContain('"unread_count" = 0');
+    });
+  });
+
+  describe('markAsRead', () => {
+    it('should return true when the membership row was updated', async () => {
+      dataSourceMock.query.mockResolvedValue([{ id: 'member-1' }]);
+
+      const result = await repository.markAsRead('conv-1', 'user-1', 'msg-1');
+
+      expect(result).toBe(true);
+      const [sql, params] = dataSourceMock.query.mock.calls[0];
+      expect(sql).toContain('GREATEST(cm."last_seen_message_id"');
+      expect(sql).toContain('SELECT COUNT(*)');
+      expect(params).toEqual(['conv-1', 'user-1', 'msg-1']);
+    });
+
+    it('should return false when no membership was updated', async () => {
+      dataSourceMock.query.mockResolvedValue([]);
+
+      const result = await repository.markAsRead('conv-1', 'user-1', 'msg-1');
+
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('reconcileUnreadCounts', () => {
+    it('should return the number of corrected rows', async () => {
+      dataSourceMock.query.mockResolvedValue([
+        { id: 'member-1' },
+        { id: 'member-2' },
+      ]);
+
+      const result = await repository.reconcileUnreadCounts();
+
+      expect(result).toBe(2);
+      expect(dataSourceMock.query.mock.calls[0][0]).toContain(
+        '"unread_count" <> counts.cnt',
+      );
     });
   });
 

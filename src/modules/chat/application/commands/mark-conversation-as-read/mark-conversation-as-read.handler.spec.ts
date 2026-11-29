@@ -14,7 +14,7 @@ describe('MarkConversationAsReadCommandHandler', () => {
   beforeEach(async () => {
     commandRepo = {
       getConversationById: jest.fn(),
-      saveConversation: jest.fn(),
+      markAsRead: jest.fn().mockResolvedValue(true),
     } as any;
 
     publisher = {
@@ -55,7 +55,6 @@ describe('MarkConversationAsReadCommandHandler', () => {
     conversation.markAsRead = jest.fn();
 
     commandRepo.getConversationById.mockResolvedValue(conversation);
-    commandRepo.saveConversation.mockImplementation(async (conv) => conv);
 
     const command = new MarkConversationAsReadCommand(
       conversation.id,
@@ -65,7 +64,11 @@ describe('MarkConversationAsReadCommandHandler', () => {
     await handler.execute(command);
 
     expect(conversation.markAsRead).toHaveBeenCalledWith('user-1', 'msg-1');
-    expect(commandRepo.saveConversation).toHaveBeenCalledWith(conversation);
+    expect(commandRepo.markAsRead).toHaveBeenCalledWith(
+      conversation.id,
+      'user-1',
+      'msg-1',
+    );
     expect(publisher.mergeObjectContext).toHaveBeenCalledWith(conversation);
     expect((conversation as any).commit).toHaveBeenCalled();
   });

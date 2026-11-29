@@ -53,6 +53,14 @@ export class ConversationMember {
   @Column({ type: 'uuid', nullable: true })
   last_message_id: string;
 
+  /**
+   * Denormalized unread counter for this membership. `last_seen_message_id`
+   * remains the source of truth; this column is maintained transactionally on
+   * send / mark-as-read and can be reconciled from the cursor at any time.
+   */
+  @Column({ type: 'integer', default: 0 })
+  unread_count: number;
+
   @Column({ type: 'char', length: 24, nullable: true })
   updated_by: string | null;
 
@@ -100,6 +108,7 @@ export class ConversationMember {
     conversationMember.conversation_id = entity.conversationId;
     conversationMember.last_seen_message_id = entity.lastSeenMessageId;
     conversationMember.last_message_id = entity.lastMessageId;
+    conversationMember.unread_count = entity.unreadCount;
     conversationMember.updated_by = entity.updatedBy;
     conversationMember.deleted_by = entity.deletedBy ?? null;
     conversationMember.created_at = entity.createdAt;
@@ -127,6 +136,7 @@ export class ConversationMember {
       conversationMember.deleted_at,
       conversationMember.updated_by ?? null,
       conversationMember.deleted_by ?? null,
+      conversationMember.unread_count ?? 0,
     );
 
     if (conversationMember.conversation) {

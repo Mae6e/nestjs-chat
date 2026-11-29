@@ -35,6 +35,13 @@ export abstract class ConversationReadRepositoryPort {
    */
   abstract hasUnreadMessages(userId: string): Promise<boolean>;
 
+  /**
+   * Total unread messages across the user's active DIRECT conversations.
+   * Reads the denormalized `unread_count` cache, so it is a single indexed
+   * aggregate instead of a per-message count.
+   */
+  abstract countUnreadDirectMessages(userId: string): Promise<number>;
+
   abstract getUserGroupConversationList(
     userId: string,
     pagination: PaginationOptions,
