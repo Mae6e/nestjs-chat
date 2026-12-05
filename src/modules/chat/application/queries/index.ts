@@ -12,6 +12,9 @@ import { HasUnreadMessagesHandler } from './has-unread-messages/has-unread-messa
 import { GetUnreadCountHandler } from './get-unread-count/get-unread-count.handler';
 import { GetIntegrationReportListHandler } from './get-integration-report-list/get-integration-report-list.handler';
 import { GetIntegrationReportMessagesHandler } from './get-integration-report-messages/get-integration-report-messages.handler';
+import { SearchIntegrationMessagesHandler } from './search-integration-messages/search-integration-messages.handler';
+import { GetIntegrationConversationMessagesHandler } from './get-integration-conversation-messages/get-integration-conversation-messages.handler';
+import { GetIntegrationConversationListHandler } from './get-integration-conversation-list/get-integration-conversation-list.handler';
 
 export const QueryHandlers = [
   GetUserConversationListHandler,
@@ -28,4 +31,7 @@ export const QueryHandlers = [
   GetUnreadCountHandler,
   GetIntegrationReportListHandler,
   GetIntegrationReportMessagesHandler,
+  SearchIntegrationMessagesHandler,
+  GetIntegrationConversationMessagesHandler,
+  GetIntegrationConversationListHandler,
 ];

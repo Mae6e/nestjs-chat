@@ -1,26 +1,11 @@
-import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsEnum, IsOptional } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ReportStatus } from '@modules/chat/domain/enums/report-status.enum';
 import { ReportType } from '@modules/chat/domain/enums/report-type.enum';
 import { MessageType } from '@modules/chat/domain/enums/chat-type.enum';
+import { IntegrationPaginationQueryDto } from '@modules/chat/presentation/http/dtos/integration-pagination.dto';
 
-export class IntegrationPaginationQueryDto {
-  @ApiPropertyOptional({ default: 1, minimum: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number;
-
-  @ApiPropertyOptional({ default: 25, minimum: 1, maximum: 100 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  pageSize?: number;
-}
+export { IntegrationPaginationQueryDto };
 
 export class GetIntegrationReportListQueryDto extends IntegrationPaginationQueryDto {
   @ApiPropertyOptional({

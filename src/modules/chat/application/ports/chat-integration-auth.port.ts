@@ -1,5 +1,6 @@
 export enum ChatIntegrationScope {
   REPORTS_READ = 'chat.reports.read',
+  MESSAGES_READ = 'chat.messages.read',
 }
 
 export interface ValidatedIntegrationTokenPayload {

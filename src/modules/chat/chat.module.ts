@@ -13,6 +13,7 @@ import { QueryHandlers } from './application/queries';
 import { EventHandlers } from './presentation/ws/events/handlers';
 import { ChatHttpController } from './presentation/http/chat-http.controller';
 import { ChatReportIntegrationController } from './presentation/http/chat-report-integration.controller';
+import { ChatConversationIntegrationController } from './presentation/http/chat-conversation-integration.controller';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { authConfig } from '@infrastructure/config/auth.config';
@@ -71,7 +72,11 @@ import { ChatIntegrationAuthAdapter } from './infrastructure/adapters/chat-integ
       useClass: LocalFileStorageAdapter,
     },
   ],
-  controllers: [ChatHttpController, ChatReportIntegrationController],
+  controllers: [
+    ChatHttpController,
+    ChatReportIntegrationController,
+    ChatConversationIntegrationController,
+  ],
   exports: [],
 })
 export class ChatModule {}

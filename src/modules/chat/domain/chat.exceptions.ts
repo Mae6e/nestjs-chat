@@ -332,6 +332,16 @@ export class ReportConversationNotFoundException extends DomainException {
   }
 }
 
+export class MessageNotFoundException extends DomainException {
+  constructor(reason?: string) {
+    super(
+      reason ? `Message not found: ${reason}` : 'Message not found',
+      'CHAT_MESSAGE_NOT_FOUND',
+      'NOT_FOUND',
+    );
+  }
+}
+
 export class UserDomainError extends DomainException {
   constructor(message: string) {
     super(message, 'USER_DOMAIN_ERROR', 'BUSINESS_RULE');
